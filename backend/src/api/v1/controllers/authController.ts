@@ -41,11 +41,7 @@ export const register = asyncHandler(async (req: Request, res: Response): Promis
     },
   });
 
-  const token = jwt.sign(
-    { clinicianId: clinician.id },
-    env.JWT_SECRET,
-    { expiresIn: '7d' }
-  );
+  const token = jwt.sign({ clinicianId: clinician.id }, env.JWT_SECRET, { expiresIn: '7d' });
 
   sendSuccess(
     res,
@@ -85,16 +81,16 @@ export const login = asyncHandler(async (req: Request, res: Response): Promise<v
     return;
   }
 
-  const token = jwt.sign(
-    { clinicianId: clinician.id },
-    env.JWT_SECRET,
-    { expiresIn: '7d' }
-  );
+  const token = jwt.sign({ clinicianId: clinician.id }, env.JWT_SECRET, { expiresIn: '7d' });
 
-  sendSuccess(res, {
-    clinician: omitPassword(clinician),
-    token,
-  }, { message: 'Logged in successfully', correlationId });
+  sendSuccess(
+    res,
+    {
+      clinician: omitPassword(clinician),
+      token,
+    },
+    { message: 'Logged in successfully', correlationId }
+  );
 });
 
 export const me = asyncHandler(async (req: Request, res: Response): Promise<void> => {
