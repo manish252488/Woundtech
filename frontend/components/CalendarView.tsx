@@ -127,10 +127,15 @@ export function CalendarView({
           const isPast = dateMs < todayMs;
           const iso = date.toISOString().slice(0, 10);
           const isSelected =
-            selectedDate &&
-            date.getDate() === selectedDate.getDate() &&
-            date.getMonth() === selectedDate.getMonth() &&
-            date.getFullYear() === selectedDate.getFullYear();
+            !!selectedDate &&
+            iso ===
+              new Date(
+                selectedDate.getFullYear(),
+                selectedDate.getMonth(),
+                selectedDate.getDate()
+              )
+                .toISOString()
+                .slice(0, 10);
           const hasVisit = existingSlots.has(iso);
           const disabled = isPast;
           return (
@@ -165,21 +170,30 @@ export function CalendarView({
               const dateKey = `${selectedDate.getFullYear()}-${String(selectedDate.getMonth() + 1).padStart(2, "0")}-${String(selectedDate.getDate()).padStart(2, "0")}`;
               const slotKey = `${dateKey}|${time}`;
               const isBooked = bookedSlotKeys.has(slotKey);
+              const now = new Date();
+              const isToday =
+                selectedDate.getFullYear() === now.getFullYear() &&
+                selectedDate.getMonth() === now.getMonth() &&
+                selectedDate.getDate() === now.getDate();
+              const [h, m] = time.split(":").map(Number);
+              const slotEnd = new Date(selectedDate.getFullYear(), selectedDate.getMonth(), selectedDate.getDate(), h, m + 30, 0, 0);
+              const isPastSlot = isToday && slotEnd <= now;
+              const disabled = isBooked || isPastSlot;
               const isSelected = selectedTimeslot === time;
               return (
                 <button
                   key={time}
                   type="button"
-                  onClick={() => !isBooked && onSelectTimeslot(time)}
-                  disabled={isBooked}
+                  onClick={() => !disabled && onSelectTimeslot(time)}
+                  disabled={disabled}
                   className={`rounded-lg border py-2 text-sm font-medium ${
-                    isBooked
+                    disabled
                       ? "cursor-not-allowed border-slate-100 bg-slate-100 text-slate-400"
                       : "cursor-pointer"
                   } ${
-                    !isBooked && isSelected
+                    !disabled && isSelected
                       ? "border-sky-600 bg-sky-600 text-white"
-                      : !isBooked
+                      : !disabled
                         ? "border-slate-200 hover:border-sky-400 hover:bg-sky-50"
                         : ""
                   }`}

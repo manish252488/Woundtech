@@ -11,10 +11,47 @@ const visitInclude = {
   attachments: true,
 };
 
+const SLOT_MS = 30 * 60 * 1000;
+
+function slotStart(d: Date): Date {
+  const ms = d.getTime();
+  return new Date(Math.floor(ms / SLOT_MS) * SLOT_MS);
+}
+
 export const createVisit = asyncHandler(async (req: Request, res: Response): Promise<void> => {
   const clinicianId = req.clinicianId!;
   const body = req.body as CreateVisitBody;
   const correlationId = req.correlationId!;
+
+  const requestedAt = new Date(body.visitDate);
+  if (Number.isNaN(requestedAt.getTime()) || requestedAt <= new Date()) {
+    sendError(res, {
+      errorCode: 'VALIDATION_ERROR',
+      message: 'Visit date must be in the future',
+      correlationId,
+      status: 400,
+    });
+    return;
+  }
+
+  const start = slotStart(requestedAt);
+  const end = new Date(start.getTime() + SLOT_MS);
+  const existing = await prisma.visit.findFirst({
+    where: {
+      clinicianId,
+      visitDate: { gte: start, lt: end },
+    },
+  });
+  if (existing) {
+    sendError(res, {
+      errorCode: 'CONFLICT',
+      message: 'This time slot is already booked. Please choose another date or time.',
+      correlationId,
+      status: 409,
+    });
+    return;
+  }
+
   try {
     const visit = await prisma.visit.create({
       data: {

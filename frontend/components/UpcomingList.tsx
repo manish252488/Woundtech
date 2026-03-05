@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import type { Visit } from "@/lib/types";
 import { useRouter } from "next/navigation";
 
@@ -37,9 +38,15 @@ interface UpcomingListProps {
 
 export function UpcomingList({ visits, loading, onCompleteVisit }: UpcomingListProps) {
   const router = useRouter();
+  const [statusFilter, setStatusFilter] = useState<"all" | "pending" | "completed">("all");
   const now = new Date();
   const upcoming = visits
     .filter((v) => new Date(v.visitDate) >= now)
+    .filter((v) => {
+      if (statusFilter === "pending") return !v.completedAt;
+      if (statusFilter === "completed") return !!v.completedAt;
+      return true;
+    })
     .sort(
       (a, b) =>
         new Date(a.visitDate).getTime() - new Date(b.visitDate).getTime()
@@ -72,9 +79,40 @@ export function UpcomingList({ visits, loading, onCompleteVisit }: UpcomingListP
     <div className="space-y-8">
       {upcoming.length > 0 && (
         <section>
-          <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-sky-600">
-            Upcoming appointments
-          </h2>
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-sm font-semibold uppercase tracking-wide text-sky-600">
+              Upcoming appointments
+            </h2>
+            <div className="flex gap-1 rounded-full bg-slate-100 p-1 text-xs font-medium text-slate-600">
+              <button
+                type="button"
+                onClick={() => setStatusFilter("all")}
+                className={`cursor-pointer rounded-full px-3 py-1 ${
+                  statusFilter === "all" ? "bg-white text-slate-900 shadow-sm" : ""
+                }`}
+              >
+                All
+              </button>
+              <button
+                type="button"
+                onClick={() => setStatusFilter("pending")}
+                className={`cursor-pointer rounded-full px-3 py-1 ${
+                  statusFilter === "pending" ? "bg-white text-slate-900 shadow-sm" : ""
+                }`}
+              >
+                Pending
+              </button>
+              <button
+                type="button"
+                onClick={() => setStatusFilter("completed")}
+                className={`cursor-pointer rounded-full px-3 py-1 ${
+                  statusFilter === "completed" ? "bg-white text-slate-900 shadow-sm" : ""
+                }`}
+              >
+                Completed
+              </button>
+            </div>
+          </div>
           <ul className="space-y-2">
             {upcoming.map((v) => (
               <li

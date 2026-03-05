@@ -43,6 +43,13 @@ export function ScheduleForm({
 
   const [calendarMonth, setCalendarMonth] = useState(() => new Date());
   const today = new Date().toISOString().slice(0, 10);
+  const minTimeToday =
+    date === today
+      ? (() => {
+          const n = new Date();
+          return `${String(n.getHours()).padStart(2, "0")}:${String(n.getMinutes()).padStart(2, "0")}`;
+        })()
+      : undefined;
 
   const existingSlots = useMemo(
     () => new Set(existingVisitDates.map((d) => d.slice(0, 10))),
@@ -118,9 +125,13 @@ export function ScheduleForm({
       dispatch(setSelectedDate(null));
       dispatch(setSelectedTimeslot(null));
     } catch (err) {
+      const msg = err instanceof Error ? err.message : "Failed to schedule visit.";
+      const isDoubleBook = /already booked|time slot/i.test(msg);
       setMessage({
         type: "err",
-        text: err instanceof Error ? err.message : "Failed to schedule visit.",
+        text: isDoubleBook
+          ? "This time slot is already booked. Please choose another date or time."
+          : msg,
       });
     } finally {
       setLoading(false);
@@ -206,6 +217,7 @@ export function ScheduleForm({
                 type="time"
                 value={time}
                 onChange={(e) => setTime(e.target.value)}
+                min={minTimeToday}
                 className="w-full rounded-lg border border-slate-300 px-3 py-2 text-slate-900"
                 required
               />
@@ -217,7 +229,15 @@ export function ScheduleForm({
               currentMonth={calendarMonth}
               onPrevMonth={() => setCalendarMonth((d) => new Date(d.getFullYear(), d.getMonth() - 1))}
               onNextMonth={() => setCalendarMonth((d) => new Date(d.getFullYear(), d.getMonth() + 1))}
-              onSelectDate={(d) => dispatch(setSelectedDate(d.toISOString().slice(0, 10)))}
+              onSelectDate={(d) =>
+                dispatch(
+                  setSelectedDate(
+                    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(
+                      d.getDate()
+                    ).padStart(2, "0")}`
+                  )
+                )
+              }
               selectedDate={calendarSelectedDate}
               selectedTimeslot={selectedTimeslot}
               onSelectTimeslot={(t) => dispatch(setSelectedTimeslot(t))}
