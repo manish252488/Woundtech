@@ -1,6 +1,7 @@
 "use client";
 
 import type { Visit } from "@/lib/types";
+import { useRouter } from "next/navigation";
 
 function formatDate(d: string) {
   const date = new Date(d);
@@ -35,6 +36,7 @@ interface UpcomingListProps {
 }
 
 export function UpcomingList({ visits, loading, onCompleteVisit }: UpcomingListProps) {
+  const router = useRouter();
   const now = new Date();
   const upcoming = visits
     .filter((v) => new Date(v.visitDate) >= now)
@@ -77,7 +79,8 @@ export function UpcomingList({ visits, loading, onCompleteVisit }: UpcomingListP
             {upcoming.map((v) => (
               <li
                 key={v.id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
+                className="flex cursor-pointer flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm hover:bg-slate-50"
+                onClick={() => router.push(`/visits/${v.id}`)}
               >
                 <div>
                   <p className="font-medium text-slate-900">
@@ -97,8 +100,11 @@ export function UpcomingList({ visits, loading, onCompleteVisit }: UpcomingListP
                 {!v.completedAt && onCompleteVisit && (
                   <button
                     type="button"
-                    onClick={() => onCompleteVisit(v.id)}
-                    className="shrink-0 rounded-lg bg-emerald-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-emerald-700"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onCompleteVisit(v.id);
+                    }}
+                    className="shrink-0 cursor-pointer rounded-lg bg-emerald-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-emerald-700"
                   >
                     Complete
                   </button>
@@ -122,7 +128,8 @@ export function UpcomingList({ visits, loading, onCompleteVisit }: UpcomingListP
             {past.slice(0, 10).map((v) => (
               <li
                 key={v.id}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-100 bg-white p-3 text-slate-600"
+                className="flex cursor-pointer flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-100 bg-white p-3 text-slate-600 hover:bg-slate-50"
+                onClick={() => router.push(`/visits/${v.id}`)}
               >
                 <div>
                   <p className="font-medium">
@@ -135,8 +142,11 @@ export function UpcomingList({ visits, loading, onCompleteVisit }: UpcomingListP
                 {!v.completedAt && onCompleteVisit && (
                   <button
                     type="button"
-                    onClick={() => onCompleteVisit(v.id)}
-                    className="shrink-0 rounded-lg bg-emerald-600 px-2 py-1 text-xs font-medium text-white hover:bg-emerald-700"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onCompleteVisit(v.id);
+                    }}
+                    className="shrink-0 cursor-pointer rounded-lg bg-emerald-600 px-2 py-1 text-xs font-medium text-white hover:bg-emerald-700"
                   >
                     Complete
                   </button>

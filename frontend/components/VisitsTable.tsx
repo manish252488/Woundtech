@@ -1,6 +1,7 @@
 "use client";
 
 import type { Visit, Patient } from "@/lib/types";
+import { useRouter } from "next/navigation";
 
 function formatDateTime(d: string) {
   const date = new Date(d);
@@ -31,6 +32,7 @@ export function VisitsTable({
   onFilterPatient,
   onCompleteVisit,
 }: VisitsTableProps) {
+  const router = useRouter();
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap gap-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
@@ -84,7 +86,11 @@ export function VisitsTable({
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {visits.map((v) => (
-                  <tr key={v.id} className="hover:bg-slate-50">
+                  <tr
+                    key={v.id}
+                    className="cursor-pointer hover:bg-slate-50"
+                    onClick={() => router.push(`/visits/${v.id}`)}
+                  >
                     <td className="px-4 py-3 text-slate-900">
                       {formatDateTime(v.visitDate)}
                     </td>
@@ -104,8 +110,11 @@ export function VisitsTable({
                         {!v.completedAt ? (
                           <button
                             type="button"
-                            onClick={() => onCompleteVisit(v.id)}
-                            className="rounded bg-emerald-600 px-2 py-1 text-xs font-medium text-white hover:bg-emerald-700"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onCompleteVisit(v.id);
+                            }}
+                            className="cursor-pointer rounded bg-emerald-600 px-2 py-1 text-xs font-medium text-white hover:bg-emerald-700"
                           >
                             Complete
                           </button>

@@ -22,7 +22,7 @@ export function Nav({ active, onSelect }: NavProps) {
           key={id}
           type="button"
           onClick={() => onSelect(id)}
-          className={`rounded-lg px-4 py-2 text-sm font-medium transition-colors ${
+          className={`cursor-pointer rounded-lg px-4 py-2 text-sm font-medium transition-colors ${
             active === id
               ? "bg-sky-600 text-white shadow"
               : "bg-slate-100 text-slate-700 hover:bg-slate-200"

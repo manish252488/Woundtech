@@ -32,8 +32,15 @@ interface CalendarViewProps {
   selectedDate: Date | null;
   selectedTimeslot: string | null;
   onSelectTimeslot: (time: string) => void;
-  existingSlots?: Set<string>; // ISO date strings of existing visit dates (for styling)
+  existingSlots?: Set<string>; // date strings YYYY-MM-DD (days that have at least one visit)
+  bookedSlotKeys?: Set<string>; // "YYYY-MM-DD|HH:mm" for already booked date+time slots
 }
+
+const todayStart = () => {
+  const t = new Date();
+  t.setHours(0, 0, 0, 0);
+  return t.getTime();
+};
 
 export function CalendarView({
   currentMonth,
@@ -44,7 +51,9 @@ export function CalendarView({
   selectedTimeslot,
   onSelectTimeslot,
   existingSlots = new Set(),
+  bookedSlotKeys = new Set(),
 }: CalendarViewProps) {
+  const todayMs = useMemo(() => todayStart(), []);
   const { days, firstDayOffset } = useMemo(() => {
     const year = currentMonth.getFullYear();
     const month = currentMonth.getMonth();
@@ -93,7 +102,7 @@ export function CalendarView({
         <button
           type="button"
           onClick={onPrevMonth}
-          className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium hover:bg-slate-100"
+          className="cursor-pointer rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium hover:bg-slate-100"
         >
           ← Prev
         </button>
@@ -101,7 +110,7 @@ export function CalendarView({
         <button
           type="button"
           onClick={onNextMonth}
-          className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium hover:bg-slate-100"
+          className="cursor-pointer rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium hover:bg-slate-100"
         >
           Next →
         </button>
@@ -114,6 +123,8 @@ export function CalendarView({
       </div>
       <div className="grid grid-cols-7 gap-1">
         {days.map(({ date, isCurrentMonth, key }) => {
+          const dateMs = new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+          const isPast = dateMs < todayMs;
           const iso = date.toISOString().slice(0, 10);
           const isSelected =
             selectedDate &&
@@ -121,15 +132,21 @@ export function CalendarView({
             date.getMonth() === selectedDate.getMonth() &&
             date.getFullYear() === selectedDate.getFullYear();
           const hasVisit = existingSlots.has(iso);
+          const disabled = isPast;
           return (
             <button
               key={key}
               type="button"
-              onClick={() => onSelectDate(date)}
-              className={`rounded-lg py-2 text-sm ${
-                !isCurrentMonth ? "text-slate-300" : "text-slate-900 hover:bg-slate-100"
+              onClick={() => !disabled && onSelectDate(date)}
+              disabled={disabled}
+              className={`cursor-pointer rounded-lg py-2 text-sm ${
+                disabled ? "cursor-not-allowed bg-slate-100 text-slate-400" : ""
+              } ${
+                !disabled && !isCurrentMonth ? "text-slate-300" : ""
+              } ${
+                !disabled && isCurrentMonth ? "text-slate-900 hover:bg-slate-100" : ""
               } ${isSelected ? "bg-sky-600 text-white hover:bg-sky-700" : ""} ${
-                hasVisit && isCurrentMonth && !isSelected ? "bg-sky-50 font-medium" : ""
+                hasVisit && isCurrentMonth && !isSelected && !disabled ? "bg-sky-50 font-medium" : ""
               }`}
             >
               {date.getDate()}
@@ -145,16 +162,26 @@ export function CalendarView({
           </p>
           <div className="grid max-h-40 grid-cols-3 gap-2 overflow-y-auto sm:grid-cols-4">
             {TIME_SLOTS.map((time) => {
+              const dateKey = `${selectedDate.getFullYear()}-${String(selectedDate.getMonth() + 1).padStart(2, "0")}-${String(selectedDate.getDate()).padStart(2, "0")}`;
+              const slotKey = `${dateKey}|${time}`;
+              const isBooked = bookedSlotKeys.has(slotKey);
               const isSelected = selectedTimeslot === time;
               return (
                 <button
                   key={time}
                   type="button"
-                  onClick={() => onSelectTimeslot(time)}
+                  onClick={() => !isBooked && onSelectTimeslot(time)}
+                  disabled={isBooked}
                   className={`rounded-lg border py-2 text-sm font-medium ${
-                    isSelected
+                    isBooked
+                      ? "cursor-not-allowed border-slate-100 bg-slate-100 text-slate-400"
+                      : "cursor-pointer"
+                  } ${
+                    !isBooked && isSelected
                       ? "border-sky-600 bg-sky-600 text-white"
-                      : "border-slate-200 hover:border-sky-400 hover:bg-sky-50"
+                      : !isBooked
+                        ? "border-slate-200 hover:border-sky-400 hover:bg-sky-50"
+                        : ""
                   }`}
                 >
                   {time}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { useSelector, useDispatch } from "react-redux";
 import type { Patient } from "@/lib/types";
 import type { RootState } from "@/store";
@@ -42,22 +42,41 @@ export function ScheduleForm({
   const [message, setMessage] = useState<{ type: "ok" | "err"; text: string } | null>(null);
 
   const [calendarMonth, setCalendarMonth] = useState(() => new Date());
+  const today = new Date().toISOString().slice(0, 10);
 
   const existingSlots = useMemo(
     () => new Set(existingVisitDates.map((d) => d.slice(0, 10))),
     [existingVisitDates]
   );
 
+  const bookedSlotKeys = useMemo(() => {
+    const set = new Set<string>();
+    for (const iso of existingVisitDates) {
+      const d = new Date(iso);
+      if (Number.isNaN(d.getTime())) continue;
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, "0");
+      const day = String(d.getDate()).padStart(2, "0");
+      const dateStr = `${y}-${m}-${day}`;
+      const mins = d.getMinutes();
+      const slotMin = mins < 30 ? "00" : "30";
+      const h = String(d.getHours()).padStart(2, "0");
+      const timeStr = `${h}:${slotMin}`;
+      set.add(`${dateStr}|${timeStr}`);
+    }
+    return set;
+  }, [existingVisitDates]);
+
   const calendarSelectedDate =
     selectedDate != null ? new Date(selectedDate + "T12:00:00") : null;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    let visitDate: string;
+    let visitAt: Date;
     if (viewMode === "calendar" && selectedDate && selectedTimeslot) {
-      visitDate = new Date(`${selectedDate}T${selectedTimeslot}`).toISOString();
+      visitAt = new Date(`${selectedDate}T${selectedTimeslot}`);
     } else if (viewMode === "simple" && date && time) {
-      visitDate = new Date(`${date}T${time}`).toISOString();
+      visitAt = new Date(`${date}T${time}`);
     } else {
       setMessage({
         type: "err",
@@ -68,6 +87,15 @@ export function ScheduleForm({
       });
       return;
     }
+    const now = new Date();
+    if (!(visitAt instanceof Date) || Number.isNaN(visitAt.getTime()) || visitAt <= now) {
+      setMessage({
+        type: "err",
+        text: "Please choose a future date and time.",
+      });
+      return;
+    }
+    const visitDate = visitAt.toISOString();
     if (!patientId) {
       setMessage({ type: "err", text: "Please select a patient." });
       return;
@@ -103,6 +131,12 @@ export function ScheduleForm({
     patientId &&
     (viewMode === "simple" ? date && time : selectedDate && selectedTimeslot);
 
+  useEffect(() => {
+    if (!message || message.type !== "ok") return;
+    const id = window.setTimeout(() => setMessage(null), 3000);
+    return () => window.clearTimeout(id);
+  }, [message]);
+
   return (
     <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
       <h2 className="mb-4 text-lg font-semibold text-slate-900">
@@ -115,13 +149,13 @@ export function ScheduleForm({
             key={mode}
             type="button"
             onClick={() => dispatch(setViewMode(mode))}
-            className={`rounded-lg px-4 py-2 text-sm font-medium ${
+            className={`cursor-pointer rounded-lg px-4 py-2 text-sm font-medium ${
               viewMode === mode
                 ? "bg-sky-600 text-white"
                 : "bg-slate-100 text-slate-700 hover:bg-slate-200"
             }`}
           >
-            {mode === "simple" ? "Date & time" : "Calendar (like Teams)"}
+            {mode === "simple" ? "Date & time" : "Calendar"}
           </button>
         ))}
       </div>
@@ -159,6 +193,7 @@ export function ScheduleForm({
                 value={date}
                 onChange={(e) => setDate(e.target.value)}
                 className="w-full rounded-lg border border-slate-300 px-3 py-2 text-slate-900"
+                min={today}
                 required
               />
             </div>
@@ -187,6 +222,7 @@ export function ScheduleForm({
               selectedTimeslot={selectedTimeslot}
               onSelectTimeslot={(t) => dispatch(setSelectedTimeslot(t))}
               existingSlots={existingSlots}
+              bookedSlotKeys={bookedSlotKeys}
             />
           </div>
         )}
@@ -230,7 +266,7 @@ export function ScheduleForm({
         <button
           type="submit"
           disabled={loading || patients.length === 0 || !canSubmit}
-          className="w-full rounded-lg bg-sky-600 px-4 py-2 font-medium text-white shadow hover:bg-sky-700 disabled:cursor-not-allowed disabled:bg-slate-300"
+          className="w-full cursor-pointer rounded-lg bg-sky-600 px-4 py-2 font-medium text-white shadow hover:bg-sky-700 disabled:cursor-not-allowed disabled:bg-slate-300"
         >
           {loading ? "Scheduling…" : "Schedule visit"}
         </button>
@@ -239,6 +275,12 @@ export function ScheduleForm({
         <p className="mt-3 text-sm text-amber-600">
           Add at least one patient first (Patients tab).
         </p>
+      )}
+
+      {message && message.type === "ok" && (
+        <div className="fixed bottom-4 right-4 z-40 max-w-xs rounded-lg bg-emerald-600 px-4 py-3 text-sm text-white shadow-lg">
+          {message.text}
+        </div>
       )}
     </div>
   );

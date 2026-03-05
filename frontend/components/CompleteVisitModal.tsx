@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef, useCallback } from "react";
+import { useState, useRef, useCallback, useEffect } from "react";
 import type { Visit } from "@/lib/types";
 import { useDispatch } from "react-redux";
 import { closeCompleteVisit } from "@/store/schedulerSlice";
@@ -28,7 +28,9 @@ export function CompleteVisitModal({
   const [files, setFiles] = useState<File[]>([]);
   const [dragOver, setDragOver] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const cameraInputRef = useRef<HTMLInputElement>(null);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const [cameraActive, setCameraActive] = useState(false);
 
   const handleClose = useCallback(() => {
     dispatch(closeCompleteVisit());
@@ -39,6 +41,10 @@ export function CompleteVisitModal({
   const addFiles = useCallback((newFiles: FileList | null) => {
     if (!newFiles?.length) return;
     setFiles((prev) => [...prev, ...Array.from(newFiles)]);
+  }, []);
+
+  const addCapturedFile = useCallback((file: File) => {
+    setFiles((prev) => [...prev, file]);
   }, []);
 
   const removeFile = useCallback((index: number) => {
@@ -53,6 +59,54 @@ export function CompleteVisitModal({
     },
     [addFiles]
   );
+
+  const stopCamera = useCallback(() => {
+    const stream = streamRef.current;
+    if (stream) {
+      stream.getTracks().forEach((t) => t.stop());
+      streamRef.current = null;
+    }
+    if (videoRef.current) {
+      videoRef.current.srcObject = null;
+    }
+    setCameraActive(false);
+  }, []);
+
+  const startCamera = useCallback(async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+      streamRef.current = stream;
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+        await videoRef.current.play();
+      }
+      setCameraActive(true);
+    } catch {
+      // If camera is blocked or unavailable, silently fail; user can still upload files
+      setCameraActive(false);
+    }
+  }, []);
+
+  const capturePhoto = useCallback(async () => {
+    const video = videoRef.current;
+    if (!video) return;
+    const width = video.videoWidth;
+    const height = video.videoHeight;
+    if (!width || !height) return;
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    ctx.drawImage(video, 0, 0, width, height);
+    canvas.toBlob((blob) => {
+      if (!blob) return;
+      const file = new File([blob], `visit-${Date.now()}.jpg`, { type: blob.type || "image/jpeg" });
+      addCapturedFile(file);
+    }, "image/jpeg");
+  }, [addCapturedFile]);
+
+  useEffect(() => stopCamera, [stopCamera]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -134,7 +188,7 @@ export function CompleteVisitModal({
                 </button>
                 <button
                   type="button"
-                  onClick={() => cameraInputRef.current?.click()}
+                  onClick={startCamera}
                   className="rounded-lg bg-sky-100 px-4 py-2 text-sm font-medium text-sky-800 hover:bg-sky-200"
                 >
                   Use camera
@@ -148,15 +202,35 @@ export function CompleteVisitModal({
                 className="hidden"
                 onChange={(e) => addFiles(e.target.files)}
               />
-              <input
-                ref={cameraInputRef}
-                type="file"
-                accept="image/*"
-                capture="environment"
-                className="hidden"
-                onChange={(e) => addFiles(e.target.files)}
-              />
             </div>
+
+            {cameraActive && (
+              <div className="mt-4 space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-3">
+                <p className="text-xs font-medium text-slate-600">Camera preview</p>
+                <video
+                  ref={videoRef}
+                  className="h-48 w-full rounded-lg bg-black object-contain"
+                  playsInline
+                  muted
+                />
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={capturePhoto}
+                    className="flex-1 rounded-lg bg-sky-600 px-3 py-2 text-sm font-medium text-white hover:bg-sky-700"
+                  >
+                    Capture photo
+                  </button>
+                  <button
+                    type="button"
+                    onClick={stopCamera}
+                    className="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                  >
+                    Close camera
+                  </button>
+                </div>
+              </div>
+            )}
 
             {files.length > 0 && (
               <ul className="mt-2 space-y-1">
