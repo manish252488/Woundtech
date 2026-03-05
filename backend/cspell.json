@@ -1,0 +1,5 @@
+{
+  "version": "0.2",
+  "language": "en",
+  "words": ["commitlint", "husky", "lint-staged", "prisma", "tsx", "zod", "winston"]
+}
