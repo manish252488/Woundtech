@@ -29,10 +29,6 @@ jobs:
         run: npm ci
         working-directory: backend
 
-      - name: Generate Prisma client
-        run: npm run generate
-        working-directory: models
-
       - name: Typecheck
         run: npm run typecheck
         working-directory: backend
