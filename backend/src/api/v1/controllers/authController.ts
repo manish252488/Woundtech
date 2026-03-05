@@ -10,7 +10,8 @@ import { env } from '../../../configs/env.js';
 const SALT_ROUNDS = 10;
 
 function omitPassword<T extends { passwordHash?: string | null }>(obj: T): Omit<T, 'passwordHash'> {
-  const { passwordHash: _, ...rest } = obj;
+  const { passwordHash, ...rest } = obj;
+  void passwordHash;
   return rest;
 }
 
